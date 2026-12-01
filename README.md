@@ -109,7 +109,7 @@ Profiles live in `%APPDATA%\Cut` on Windows and `~/.cut` on Linux, separate from
   <img src="docs/screenshots/search-home.png" alt="The Cut Search home page" width="820">
 </picture>
 
-**Cut Search** is a private metasearch engine for the web, images, news, videos and torrents. It asks several search engines at once, merges what they say, strips the tracking out of every link, and forgets you the moment the page is sent. It looks and feels like DuckDuckGo, and it's a small Node.js app with two dependencies (cheerio for parsing, undici for networking). It's built into Cut Browser, and it also runs on its own, on your computer or as a website for other people (see [Run Cut Search on its own](#run-cut-search-on-its-own)).
+**Cut Search** is a private metasearch engine for the web, images, news, videos and torrents. It asks several search engines at once, merges what they say, strips the tracking out of every link, and forgets you the moment the page is sent. It looks and feels like DuckDuckGo, and it's a single self-contained program written in Rust, with its pages, styles and icons built in. It's built into Cut Browser, and it also runs on its own, on your computer or as a website for other people (see [Run Cut Search on its own](#run-cut-search-on-its-own)).
 
 ### What it does
 
@@ -295,14 +295,16 @@ says so on its privacy page.
 
 ## Run Cut Search on its own
 
-You need [Node.js](https://nodejs.org/) 22.19 or newer.
+You need [Rust](https://rustup.rs/) 1.85 or newer.
 
 ```bash
 git clone https://github.com/Andersxns/Cut.git
 cd Cut
-npm install
-npm start          # → http://localhost:8080
+cargo run --release -p cut-search      # → http://localhost:8080
 ```
+
+That builds one program, `target/release/cut-search` (`cut-search.exe` on
+Windows), which you can copy anywhere and run on its own.
 
 ### Configuration
 
@@ -327,8 +329,8 @@ All optional, via environment variables:
 | `CUT_DATA_DIR` | `data/` | Where connection settings are saved (Cut Browser uses its profile folder). |
 
 The connection variables take precedence over `data/network.json` each time
-Cut Search starts. `npm run dev` restarts on code changes and serves static
-files without caching.
+Cut Search starts. Run it with `--dev` (or `CUT_DEV=1`) to serve `public/`
+from disk without caching, so style and script changes show on reload.
 
 ### Running it for other people
 
@@ -348,26 +350,29 @@ connection with the environment variables above (for example
 
 ## Build from source
 
-You need [Node.js](https://nodejs.org/) 22.19 or newer and Git.
+You need [Rust](https://rustup.rs/) 1.85 or newer and Git. Everything is one
+Cargo workspace: Cut Search (`src/`), Cut Browser's build tool
+(`browser/builder/`) and its Windows installer (`browser/installer/windows/`).
 
 ```bash
 git clone https://github.com/Andersxns/Cut.git
 cd Cut
-npm install
-npm run dev          # Cut Search at http://localhost:8080, restarting on changes
-npm test             # Cut Search's tests
+cargo run -p cut-search -- --dev     # Cut Search at http://localhost:8080
+cargo test --workspace               # all the tests
 ```
 
-Cut Browser is built from Mozilla's official Firefox release builds, so there is no compiler to install, but you need about 2 GB of free disk space:
+Cut Browser is built from Mozilla's official Firefox release builds, so Firefox itself isn't compiled, but you need about 2 GB of free disk space:
 
 ```bash
-cd browser
-npm install
-node build.mjs                  # the Windows installer and the Linux packages, into browser/dist/
-node build.mjs --target win     # just Windows (needs Windows), or --target linux (needs xz)
+cargo run --release -p cut-build -- --target win     # the Windows installer (on Windows), into browser/dist/
+cargo run --release -p cut-build -- --target linux   # the .deb and .tar.xz (on Linux)
 ```
 
-The build downloads the newest Firefox release and Node.js LTS and checks them against Mozilla's and Node's published checksums. More options are in [browser/README.md](browser/README.md).
+The Linux build links Cut Search statically, so it needs the musl target
+(`rustup target add x86_64-unknown-linux-musl`, plus `musl-tools` on Debian
+and Ubuntu). The build downloads the newest Firefox release and the Tor from
+the newest Tor Browser, and checks them against Mozilla's and the Tor
+Project's published checksums. More options are in [browser/README.md](browser/README.md).
 
 Pushing a tag such as `v1.0.1` makes the [Build workflow](.github/workflows/build.yml) build every package and publish them as a GitHub release, with the notes from `docs/releases/v1.0.1.md`.
 
@@ -391,4 +396,4 @@ Signing starts once SignPath Foundation has accepted the project. Releases publi
 
 Cut Search (everything outside `browser/`) is released under the [MIT License](LICENSE). Cut Browser's own files, in `browser/`, are released under the [Mozilla Public License 2.0](browser/LICENSE), like Firefox.
 
-Cut Browser includes Mozilla Firefox (MPL 2.0), Node.js (MIT), and Tor (BSD 3-Clause) with its lyrebird bridge client from the Tor Project (their licenses are in `tor/licenses/`), and installs uBlock Origin (GPL 3.0) from addons.mozilla.org on first run. Cut Search uses cheerio (MIT) and undici (MIT). The Figtree font in `public/fonts` is licensed under the SIL Open Font License (see `public/fonts/OFL.txt`). Firefox is a trademark of the Mozilla Foundation; Cut Browser is not affiliated with or endorsed by Mozilla.
+Cut Browser includes Mozilla Firefox (MPL 2.0) and Tor (BSD 3-Clause) with its lyrebird bridge client from the Tor Project (their licenses are in `tor/licenses/`), and installs uBlock Origin (GPL 3.0) from addons.mozilla.org on first run. Cut Search is built with open-source Rust libraries (MIT or Apache 2.0 licensed), among them tokio, axum, reqwest and scraper; `cargo tree` lists them all. The Figtree font in `public/fonts` is licensed under the SIL Open Font License (see `public/fonts/OFL.txt`). Firefox is a trademark of the Mozilla Foundation; Cut Browser is not affiliated with or endorsed by Mozilla.

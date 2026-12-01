@@ -37,6 +37,27 @@
   .top-site-outer .tile {
     border-radius: 12px !important;
   }
+
+  /* Firefox lays the page out on a grid with 150px side columns (634px in
+   * all), so in a narrower window (a portrait screen, or beside Cut's
+   * sidebar) the page overflowed: everything slid right and the search box
+   * was cut off. Below that width the side columns give way instead. */
+  @media (max-width: 660px) {
+    .container.nova-enabled {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 334px) minmax(0, 1fr) !important;
+    }
+
+    .search-wrapper {
+      max-width: 100% !important;
+    }
+
+    .content-full-width {
+      width: auto !important;
+      max-width: 100% !important;
+      grid-template-columns: repeat(auto-fill, 75px) !important;
+      justify-content: center !important;
+    }
+  }
 }
 
 @-moz-document url-prefix("about:privatebrowsing") {

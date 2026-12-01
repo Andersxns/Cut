@@ -11,3 +11,6 @@ data/
 browser/.cache/
 browser/.build*/
 browser/dist/
+
+# Rust build output
+target/

@@ -142,29 +142,35 @@ shows the update status and the Firefox version you're on, and so does
 *Settings → About Cut Browser*: `cut-prefs.js` points the rows of Firefox's
 own About page (whose updater Cut Browser turns off) at Cut Browser's
 updater, release notes and GitHub. If you build Cut Browser yourself,
-`node build.mjs` always fetches the newest Firefox and Tor.
+`cut-build` always fetches the newest Firefox and Tor.
 
 ## Build
 
-Needs Node.js 22.19 or newer and about 2 GB of free disk space.
+Needs [Rust](https://rustup.rs/) 1.85 or newer and about 2 GB of free disk
+space. From the repository's root:
 
 ```
-cd browser
-npm install          # resedit, for the Windows icons
-node build.mjs       # Windows and Linux; or --target win / --target linux
+cargo run --release -p cut-build -- --target win     # on Windows: dist/Cut-Browser-<version>-Setup-x64.exe
+cargo run --release -p cut-build -- --target linux   # on Linux: the .deb and the .tar.xz
 ```
 
-- Windows builds need Windows (the installer is compiled with the C# compiler
-  that comes with the .NET Framework, and Mozilla's installer is unpacked with
-  Windows' `tar`).
-- Linux builds need the `xz` tool (built in on Linux; included with Git for
-  Windows).
-- `FIREFOX_VERSION=156.0.1`, `NODE_VERSION=24.21.0` or `TOR_VERSION=15.0.24`
-  (a Tor Browser version; its Tor is used) pins a version.
+The build tool (`builder/`) also builds Cut Search and the installer from this
+workspace for the target. Options:
+
+- `--stage-only` stops after assembling the app folder in `.build/win`;
+  `--interface-only` re-applies `app/` (and Cut Search) to a staged copy in
+  seconds; `--fetch-only` just downloads and verifies the sources.
+- `--cut-search <file>` and `--setup <file>` use binaries built earlier.
+- Windows builds need Windows (Mozilla's installer is unpacked with Windows'
+  `tar`). Linux builds need the musl target for Cut Search
+  (`rustup target add x86_64-unknown-linux-musl`, and `musl-tools` on Debian
+  and Ubuntu), which makes it a static program that runs on any distribution.
+- `FIREFOX_VERSION=156.0.1` or `TOR_VERSION=15.0.24` (a Tor Browser version;
+  its Tor is used) pins a version.
 - `CUT_BUILD_DIR=.build-next` builds in another folder, e.g. while a copy from
   `.build` is running. The build folders can be deleted at any time.
 
-Downloads are checked against Mozilla's, Node's and the Tor Project's
+Downloads are checked against Mozilla's and the Tor Project's
 published SHA-512 and SHA-256 checksums and cached in `.cache/`.
 
 ### How it's made
@@ -173,22 +179,27 @@ Cut Browser repackages Mozilla's official release builds rather than compiling
 Firefox (which takes hours and tens of gigabytes):
 
 1. Firefox's name, profile folder and single-instance ID are compiled into its
-   launcher executable; `lib/binaries.mjs` rewrites them in place ("Cut"), and
+   launcher executable; `builder/src/binaries.rs` rewrites them in place ("Cut"), and
    clears the crash-report and update servers. It also swaps the icons and
    version details of the Windows executable.
-2. `lib/omni.mjs` rebrands `browser/omni.ja` (names, logos, About dialog) and
+2. `builder/src/omni.rs` rebrands `browser/omni.ja` (names, logos, About dialog) and
    adds Cut's interface (`app/chrome/`), default prefs (`app/prefs/cut.js`) and
    the Settings pane (`app/preferences/`).
 3. Mozilla's updater, crash reporter and telemetry senders are left out;
    `app/policies.json` turns off Mozilla's updates and installs uBlock
    Origin. Cut Browser updates itself instead (see Updates above).
-4. Cut Search (this repository's server plus Node's runtime) is bundled in
-   `cut-search/` and started by `app/chrome/CutBrowser.sys.mjs`.
+4. Cut Search, a single program built from this repository, is bundled as
+   `cut-search/cut-search(.exe)` and started by `app/chrome/CutBrowser.sys.mjs`.
 5. Tor and lyrebird, from the Tor expert bundle of the newest Tor Browser, go
-   in `tor/` (`lib/tor.mjs`), for Tor windows (`app/chrome/CutTor.sys.mjs`).
+   in `tor/` (`builder/src/tor.rs`), for Tor windows (`app/chrome/CutTor.sys.mjs`).
+6. The Windows installer (`installer/windows/`, also Rust) carries the app
+   folder appended to it as a zip; the same program, without it, is
+   `uninstall.exe`.
 
-`tools/session.mjs` starts a test copy and drives it with Marionette (Firefox's
-remote-control protocol): `start`, `eval`, `shot`, `stop`. With
+`cargo run -p cut-build -- session` starts a test copy and drives it with
+Marionette (Firefox's remote-control protocol): `start`, `eval`, `shot`,
+`open`, `stop`; `cut-build shoot out.png "<script>"` runs a script in the
+window and snapshots it. With
 `CUT_MARIONETTE_PORT`, it reaches another copy started with `--marionette`,
 such as a Tor window's.
 
@@ -212,8 +223,7 @@ such as a Tor window's.
 
 Cut Browser's own files are MPL 2.0, like Firefox. Firefox is a trademark of
 the Mozilla Foundation; Cut Browser is not affiliated with or endorsed by
-Mozilla. Node.js is MIT-licensed (its license ships as
-`cut-search/NODE-LICENSE.txt`). Tor is under the 3-clause BSD license and
+Mozilla. Cut Search is MIT-licensed. Tor is under the 3-clause BSD license and
 lyrebird under BSD licenses; theirs and their components' licenses ship in
 `tor/licenses/`. Tor is a trademark of The Tor Project, Inc.; Cut Browser is
 not affiliated with the Tor Project.

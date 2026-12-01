@@ -1,0 +1,21 @@
+[package]
+name = "cut-setup"
+version.workspace = true
+edition = "2024"
+description = "Cut Browser installer and uninstaller for Windows."
+license = "MPL-2.0"
+publish = false
+
+[[bin]]
+name = "cut-setup"
+path = "src/main.rs"
+
+# Windows only: on other systems the program just says so.
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts"] }
+hex = "0.4.3"
+raw-window-handle = "0.6"
+sha2 = "0.11.3"
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_System_Variant", "Win32_Security", "Win32_Storage_FileSystem"] }
+winreg = "0.56.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }

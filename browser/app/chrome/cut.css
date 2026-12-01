@@ -321,6 +321,74 @@ sidebar-main {
   }
 }
 
+/* ---------- Narrow windows (a portrait screen, a window snapped to a
+ * third) ----------
+ * The toolbar also holds the window buttons, and Firefox won't shrink the
+ * address bar below its usual width, so in a narrow window it spilled over
+ * the menu and window buttons. Here it may shrink (typing still opens the
+ * full-width floating address bar), the toolbar's spacer goes, and the
+ * sidebar gives up some width (cut-window.js follows its new size). */
+@media (max-width: 1000px) {
+  #urlbar-container {
+    flex-shrink: 1 !important;
+    min-width: 96px !important;
+    --urlbar-container-min-width: 96px !important;
+  }
+
+  #nav-bar-customization-target > #vertical-spacer {
+    display: none !important;
+  }
+
+  sidebar-main {
+    max-width: max(190px, 26vw) !important;
+  }
+
+  /* Room for the address: a Forward button with nowhere to go and the
+   * account button (both also in the main menu) step aside. */
+  #forward-button[disabled],
+  #fxa-toolbar-menu-button {
+    display: none !important;
+  }
+}
+
+/* Still one row: the address itself comes first. While the address bar
+ * isn't in use it shows only the padlock and the address; the search-engine
+ * switcher, the star and the other page actions return as soon as it's
+ * focused. (The .onion button stays: it matters for Tor.) */
+@media (min-width: 761px) and (max-width: 1000px) {
+  #urlbar:not([focused]) {
+    .searchmode-switcher,
+    #page-action-buttons > :not(#cut-onion-button) {
+      display: none !important;
+    }
+  }
+}
+
+/* Portrait and other tall, narrow windows: the buttons on top, and the
+ * address bar on a row of its own below them, as wide as the page. It
+ * stretches under the menu and window buttons, whose width cut-window.js
+ * measures (--cut-toolbar-trail). */
+@media (max-width: 760px) {
+  #nav-bar {
+    align-items: flex-start !important;
+  }
+
+  #nav-bar-customization-target {
+    flex-wrap: wrap !important;
+    row-gap: 2px;
+  }
+
+  /* Its outer width (basis plus the negative margin) is exactly one row, so
+   * it always wraps onto a row of its own; the extra basis is what reaches
+   * under the trailing buttons. */
+  #nav-bar-customization-target > #urlbar-container {
+    order: 1 !important;
+    flex: 0 0 calc(100% + var(--cut-toolbar-trail, 0px) - var(--cut-gap)) !important;
+    max-width: none !important;
+    margin-inline: 0 calc(var(--cut-gap) - var(--cut-toolbar-trail, 0px)) !important;
+  }
+}
+
 /* ---------- Layout: the sidebar runs the full height of the window and
  * the toolbar sits above the page only (cut-window.js measures both). ---------- */
 

@@ -129,6 +129,15 @@
       root.toggleAttribute("cut-split-layout", sidebarShown && atStart);
       root.style.setProperty("--cut-toolbox-height", `${toolbox.getBoundingClientRect().height}px`);
       root.style.setProperty("--cut-sidebar-width", `${sidebar.getBoundingClientRect().width}px`);
+      // The toolbar's buttons after the address bar's section (overflow,
+      // menu, window buttons). In a narrow window the address bar gets a row
+      // of its own, and stretches under them (cut.css).
+      const navBar = document.getElementById("nav-bar");
+      const target = document.getElementById("nav-bar-customization-target");
+      if (navBar && target) {
+        const trail = navBar.getBoundingClientRect().right - target.getBoundingClientRect().right;
+        root.style.setProperty("--cut-toolbar-trail", `${Math.max(0, trail)}px`);
+      }
     };
     const observer = new ResizeObserver(() => requestAnimationFrame(update));
     observer.observe(toolbox);
