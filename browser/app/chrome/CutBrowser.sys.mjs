@@ -46,17 +46,14 @@ export const MARK_SVG =
 const log = (...args) => console.info("[Cut Search]", ...args);
 const sleep = ms => new Promise(resolve => lazy.setTimeout(resolve, ms));
 
-// The server ships next to the browser: cut-search/cut-search(.exe) is the
-// Node.js runtime, cut-search/app/server.js is Cut Search itself.
+// The server ships next to the browser: cut-search/cut-search(.exe) is Cut
+// Search itself, a single program with its pages built in.
 function locateServer() {
   let dir = Services.dirsvc.get("GreD", Ci.nsIFile);
   dir.append("cut-search");
   let exe = dir.clone();
   exe.append(lazy.AppConstants.platform == "win" ? "cut-search.exe" : "cut-search");
-  let script = dir.clone();
-  script.append("app");
-  script.append("server.js");
-  return exe.exists() && script.exists() ? { exe, script } : null;
+  return exe.exists() ? { exe } : null;
 }
 
 export const CutSearch = {
@@ -125,15 +122,15 @@ export const CutSearch = {
     return null;
   },
 
-  async _launch({ exe, script }, port) {
+  async _launch({ exe }, port) {
     let dataDir = Services.dirsvc.get("ProfD", Ci.nsIFile);
     dataDir.append("cut-search");
     let proc;
     try {
       proc = await lazy.Subprocess.call({
         command: exe.path,
-        arguments: [script.path],
-        workdir: script.parent.path,
+        arguments: [],
+        workdir: exe.parent.path,
         environment: {
           PORT: String(port),
           HOST: "127.0.0.1",
@@ -141,7 +138,6 @@ export const CutSearch = {
           CUT_PARENT_PID: String(Services.appinfo.processID),
           CUT_EMBEDDED: "1",
           RATE_LIMIT: "false",
-          NODE_ENV: "production",
           // A Tor window's Cut Search searches through the window's Tor, and
           // its settings page can't switch that off.
           ...(lazy.CutTor.isTorApp ? { CUT_TOR: `127.0.0.1:${lazy.CutTor.socksPort}`, CUT_NETWORK_FIXED: "1" } : {}),

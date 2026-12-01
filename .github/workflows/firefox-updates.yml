@@ -29,7 +29,7 @@ jobs:
             if gh issue list --state open --search "\"$1\" in:title" --json number --jq 'length' | grep -qv '^0$'; then return; fi
             gh issue create --title "$1" --body "$2
 
-          To publish a new build, raise \`version\` in \`browser/package.json\`, add notes in \`docs/releases/\`, commit, and push a tag such as \`v1.1.1\`. The Build workflow builds the newest Firefox and Tor into Cut Browser and publishes it. See **Releasing** in CONTRIBUTING.md."
+          To publish a new build, raise \`version\` under \`[workspace.package]\` in \`Cargo.toml\`, add notes in \`docs/releases/\`, commit, and push a tag such as \`v1.1.1\`. The Build workflow builds the newest Firefox and Tor into Cut Browser and publishes it. See **Releasing** in CONTRIBUTING.md."
           }
 
           firefox=$(curl -fsS https://product-details.mozilla.org/1.0/firefox_versions.json | jq -r .LATEST_FIREFOX_VERSION)

@@ -1,9 +1,10 @@
-node_modules
+target
 .git
-test
 *.log
 data
-browser
+browser/.cache
+browser/.build*
+browser/dist
 docs
 .github
 .signpath

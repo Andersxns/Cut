@@ -9,30 +9,27 @@ This guide explains how to run them, how the code is organised and what we look 
 
 ## Getting started
 
-You need [Node.js](https://nodejs.org/) 22.19 or newer.
+You need [Rust](https://rustup.rs/) 1.85 or newer. The repository is one Cargo workspace.
 
 ### Cut Search
 
 ```bash
-npm install
-npm run dev        # http://localhost:8080, restarts when you change the code
-npm test
+cargo run -p cut-search -- --dev   # http://localhost:8080; --dev serves public/ from disk, uncached
+cargo test --workspace
 ```
 
 ### Cut Browser
 
-Cut Browser repackages Mozilla's official Firefox release builds, so there's no compiler to install, but you need about 2 GB of free disk space. Windows builds need Windows; Linux builds work on Linux, or on Windows with the `xz` tool that comes with Git for Windows.
+Cut Browser repackages Mozilla's official Firefox release builds, so Firefox isn't compiled, but you need about 2 GB of free disk space. Windows builds need Windows, and Linux builds need Linux (with the `x86_64-unknown-linux-musl` Rust target).
 
 ```bash
-cd browser
-npm install
-node build.mjs --target win --stage-only   # assembles the browser in .build/win/Cut Browser
-node tools/session.mjs start --headed      # opens a test copy with a profile of its own
+cargo run -p cut-build -- --target win --stage-only   # assembles the browser in browser/.build/win/Cut Browser
+cargo run -p cut-build -- session start --headed      # opens a test copy with a profile of its own
 ```
 
-After changing the interface in `app/`, `node build.mjs --interface-only` applies it to the staged copy in a few seconds; then restart the test copy (`node tools/session.mjs stop`, then `start`). `node build.mjs` builds the Windows installer and the Linux packages into `dist/`. `tools/session.mjs` only ever stops the test copy it started, never a Cut Browser you have open yourself.
+After changing the interface in `browser/app/`, `cargo run -p cut-build -- --interface-only` applies it (and the current Cut Search) to the staged copy in a few seconds; then restart the test copy (`session stop`, then `session start`). Without `--stage-only`, the build makes the Windows installer or the Linux packages in `browser/dist/`. `session` only ever stops the test copy it started, never a Cut Browser you have open yourself.
 
-Before opening a pull request, run `npm test`. The [Build workflow](.github/workflows/build.yml) runs the same checks on every push and pull request, and builds Cut Browser for Windows and Linux on the default branch.
+Before opening a pull request, run `cargo test --workspace` and `cargo clippy --workspace --all-targets`. The [Build workflow](.github/workflows/build.yml) runs the same checks on every push and pull request, and builds Cut Browser for Windows and Linux on the default branch.
 
 ## How the code is organised
 
@@ -40,34 +37,33 @@ Before opening a pull request, run `npm test`. The [Build workflow](.github/work
 
 | Folder | What lives there |
 | --- | --- |
-| `server.js` | The HTTP server. It never logs requests. |
-| `src/app.js` | Routing, streaming results pages, settings and security headers. |
-| `src/engines/` | One module per upstream source: `web/`, `media/` (images, videos and news), `torrents/` and `onion/` (Ahmia, over Tor), listed in `registry.js` (all but Ahmia). |
-| `src/search/` | Runs engines in parallel within time limits, merges web results by rank fusion and torrents by info hash, and searches onion sites (`onion.js`). |
+| `src/main.rs` | Starts the server. It never logs requests. |
+| `src/app.rs`, `src/respond.rs` | Routing, streaming results pages, settings, compression, static files (built into the program) and security headers. |
+| `src/engines/` | The upstream sources: `web.rs`, `media.rs` (images, videos and news), `torrents/` and `onion.rs` (Ahmia, over Tor). |
+| `src/search/` | Runs engines in parallel within time limits (`run.rs`), merges web results by rank fusion and torrents by info hash, and searches onion sites. |
 | `src/answers/` | Instant answers (calculator, units, currency, weather, dictionary…) and the knowledge panel. |
-| `src/privacy/` | Link cleaning, privacy-friendly front-ends, the dangerous-site lists, and keeping child sexual abuse material out of onion search (`abuse.js`). |
-| `src/net/` | Proxies, the SOCKS client, Tor circuit isolation and DNS over HTTPS. |
-| `src/views/` | Server-rendered HTML, with template tags that escape everything by default. |
-| `src/bangs.js` | The !bang shortcuts. |
-| `public/` | CSS, the small scripts that add conveniences when JavaScript is on, fonts and icons. |
-| `test/` | Tests (`node --test`). |
+| `src/privacy/` | Link cleaning, privacy-friendly front-ends, the dangerous-site lists, and keeping child sexual abuse material out of onion search (`abuse.rs`). |
+| `src/net/` | Proxies, Tor circuit isolation and DNS over HTTPS (`client.rs`, `doh.rs`), and the connection settings. |
+| `src/views/` | Server-rendered HTML; the `html!` macro escapes everything that isn't already markup. |
+| `src/bangs.rs` | The !bang shortcuts. |
+| `public/` | CSS, the small script that adds conveniences when JavaScript is on, fonts and icons. |
+| `tests/` | Integration tests (Tor circuits through a stand-in SOCKS server); unit tests sit beside the code. |
 
 ### Cut Browser
 
 | Folder | What lives there |
 | --- | --- |
-| `browser/build.mjs` | The build: downloads Firefox and Node, checks them against their published checksums and assembles the packages. |
-| `browser/lib/` | The build steps: rebranding Firefox's executable (`binaries.mjs`) and `omni.ja` (`omni.mjs`, `branding.mjs`), icons (`icons.mjs`), the Windows app and installer (`windows.mjs`, `installer-win.mjs`), the Linux packages (`linux.mjs`), bundling Cut Search (`cutsearch.mjs`) and Tor (`tor.mjs`). |
+| `browser/builder/` | The build tool (`cut-build`): downloads Firefox and Tor and checks them against their published checksums (`sources.rs`, `download.rs`), rebrands Firefox's executable (`binaries.rs`) and `omni.ja` (`omni.rs`), draws the icons (`icons.rs`), assembles the Windows app and installer (`windows.rs`) and the Linux packages (`linux.rs`), bundles Tor (`tor.rs`), and drives test copies (`session.rs`). |
 | `browser/app/chrome/` | The interface: the look (`cut.css`), each window's behaviour, such as the layout, compact mode and the floating address bar (`cut-window.js`), Cut Search's local server and search engine (`CutBrowser.sys.mjs`), Tor windows and .onion addresses (`CutTor.sys.mjs`, with `about:tor` in `tor/`) and the new tab and settings pages (`content.css`). |
 | `browser/app/prefs/cut.js` | Default preferences: privacy, the layout and search. |
 | `browser/app/policies.json` | Policies: no updates from Mozilla, no telemetry or studies, uBlock Origin. |
 | `browser/app/preferences/` | The **Cut Browser** section of Settings. |
-| `browser/installer/windows/` | The Windows installer and uninstaller (C#, compiled with the C# compiler that comes with Windows). |
-| `browser/tools/` | Helpers that drive a test copy of the browser through Marionette. |
+| `browser/installer/windows/` | The Windows installer and uninstaller (Rust; one program, with the browser appended to it for Setup). |
+| `browser/tools/snap.js` | The snippet `cut-build shoot` runs in the browser window to capture it. |
 
 ## Guidelines
 
-- **Match the surrounding code.** Cut Search and the build scripts are ES modules with two-space indentation, single quotes and semicolons. Code that runs inside the browser (`browser/app/`) follows Mozilla's style, with double quotes.
+- **Match the surrounding code.** The Rust code is formatted with `cargo fmt` and kept free of `cargo clippy` warnings. Code that runs inside the browser (`browser/app/`) is JavaScript and follows Mozilla's style, with double quotes; the results page's script (`public/js/cut.js`) uses single quotes and semicolons.
 - **Privacy is the product.**
   - Cut Search never logs or keeps searches, and sets no cookie except the settings someone chooses.
   - Everything a results page loads comes from Cut itself: images and icons go through its proxy, and there are no third-party scripts, fonts or styles.
@@ -78,15 +74,15 @@ Before opening a pull request, run `npm test`. The [Build workflow](.github/work
 
 ## Adding things
 
-- **A web engine or torrent source:** add an object with an `id`, a `name`, a `description`, a `timeout` and an `async search(params)` that returns results to a module in `src/engines/web/` or `src/engines/torrents/` (web engines also have a ranking `weight`), and list it in `src/engines/registry.js`. An engine that needs an API key, like Brave Search, names the setting that holds it in `keyPref`; that setting is a `secret` entry in `src/prefs.js`, so it never goes into settings codes.
-- **A !bang:** add a line to `BANG_TABLE` in `src/bangs.js`.
-- **An instant answer:** add a matcher in `src/answers/` and include it in `src/answers/index.js`.
+- **A web engine or torrent source:** write its search function and a `static` `Engine` (with its `id`, `name`, `description` and `timeout`; web engines also have a ranking `weight`) in `src/engines/web.rs` or `src/engines/torrents/sources.rs`, and add it to `ENGINES` or `SOURCES` there. An engine that needs an API key, like Brave Search, names the setting that holds it in `key_pref`; that setting is a `secret` entry in `src/prefs.rs`, so it never goes into settings codes.
+- **A !bang:** add a line to `BANG_TABLE` in `src/bangs.rs`.
+- **An instant answer:** add a matcher in `src/answers/` and call it from `get_instant_answer` in `src/answers/mod.rs`.
 - **A browser default:** add a `pref()` line to `browser/app/prefs/cut.js`, with a comment when the reason isn't obvious.
-- **Icons:** `npm run icons` renders Cut Search's icons; Cut Browser's are drawn by `browser/lib/icons.mjs` during the build.
+- **Icons:** `cargo run -p cut-build -- icons` redraws Cut Search's icons in `public/img`; Cut Browser's are drawn by `browser/builder/src/icons.rs` during the build.
 
 ## Releasing
 
-Releases are Cut Browser releases, numbered by `version` in `browser/package.json`. Update it, write the release notes in `docs/releases/v1.0.1.md` (see the earlier versions there), commit, then push a tag such as `v1.0.1`. The Build workflow builds the Windows installer and the Linux packages on the newest Firefox release, with the Tor from the newest Tor Browser, and publishes them as a GitHub release with checksums. In the notes, `<!-- firefox -->` becomes the Firefox version the release is built on, and `<!-- tor -->` the Tor Browser version its Tor comes from.
+Releases are Cut Browser releases, numbered by `version` under `[workspace.package]` in `Cargo.toml`. Update it, write the release notes in `docs/releases/v1.0.1.md` (see the earlier versions there), commit, then push a tag such as `v1.0.1`. The Build workflow builds the Windows installer and the Linux packages on the newest Firefox release, with the Tor from the newest Tor Browser, and publishes them as a GitHub release with checksums. In the notes, `<!-- firefox -->` becomes the Firefox version the release is built on, and `<!-- tor -->` the Tor Browser version its Tor comes from.
 
 Installed copies update themselves to the newest release within six hours (on Windows they install it; on Linux they say it's out), so publishing a release ships it to everyone. The updater relies on the release's tag (`v<version>`, higher than the last), its asset names (`Cut-Browser-<version>-Setup-x64.exe`) and `SHA256SUMS.txt`, which the workflow produces. It reads GitHub's latest release, which skips drafts and pre-releases.
 

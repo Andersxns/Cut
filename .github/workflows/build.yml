@@ -20,24 +20,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: 24
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
       - name: Check the tag matches Cut Browser's version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          version=$(node -p "require('./browser/package.json').version")
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "cut-build") | .version')
           if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in browser/package.json"
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in Cargo.toml ([workspace.package])"
             exit 1
           fi
-      - name: Test Cut Search
-        run: npm test
-      - name: Check Cut Browser's build scripts
-        run: for f in browser/build.mjs browser/lib/*.mjs browser/tools/*.mjs; do node --check "$f"; done
+      - name: Test Cut Search and the build tools
+        run: cargo test --workspace --locked
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked
 
   package:
     name: Cut Browser (${{ matrix.name }})
@@ -48,29 +46,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # the installer is compiled with the C# compiler that comes with Windows
+          # Mozilla's Windows installer is unpacked with the tar that comes with Windows
           - name: Windows
             os: windows-latest
             target: win
+            rust-target: x86_64-pc-windows-msvc
           - name: Linux
             os: ubuntu-latest
             target: linux
+            rust-target: x86_64-unknown-linux-musl
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            browser/package-lock.json
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm ci --prefix browser
-      - name: Build (downloads the newest Firefox, Node 24 LTS and Tor, checking their checksums)
-        run: node browser/build.mjs --target ${{ matrix.target }}
+          targets: ${{ matrix.rust-target }}
+      - uses: Swatinem/rust-cache@v2
+      # Cut Search is linked statically (musl) on Linux, so it runs on any distribution.
+      - if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build (downloads the newest Firefox and Tor, checking their checksums)
+        run: cargo run --release --locked -p cut-build -- --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: cut-browser-${{ matrix.name }}
