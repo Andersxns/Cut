@@ -65,4 +65,4 @@ resolver = "3"
 # Cut Browser's version (the builder and the installer). The browser compares
 # it with new releases to update itself, and release tags must match it.
 [workspace.package]
-version = "1.2.2"
+version = "1.3.0"
